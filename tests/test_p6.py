@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PROBLEM = ROOT / "P6 - Swipe"
+PROBLEM = ROOT / "problems" / "P6 - Swipe"
 
 
 class ProblemSixTest(unittest.TestCase):

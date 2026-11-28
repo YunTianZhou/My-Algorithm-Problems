@@ -3,12 +3,12 @@
 #include <bits/stdc++.h>
 using namespace std;
 namespace reference {
-#include "../P4 - Double-Barrel Water Gun/oracle.cpp"
+#include "../problems/P4 - Double-Barrel Water Gun/oracle.cpp"
 }
 using Solution = reference::Oracle;
 #include "../judge/runner.hpp"
 namespace problem {
-#include "../P4 - Double-Barrel Water Gun/test.cpp"
+#include "../problems/P4 - Double-Barrel Water Gun/test.cpp"
 }
 
 void require(bool ok, const string& message) {

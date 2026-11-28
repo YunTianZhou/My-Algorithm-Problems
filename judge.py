@@ -68,7 +68,7 @@ def main():
 
     problem = Path(args.problem).resolve()
     if not problem.is_dir():
-        matches = [p for p in ROOT.iterdir() if p.is_dir()
+        matches = [p for p in (ROOT / "problems").iterdir() if p.is_dir()
                    and p.name.split(" - ")[0].lower() == args.problem.lower()]
         if len(matches) != 1:
             parser.error(f"unknown problem: {args.problem}")

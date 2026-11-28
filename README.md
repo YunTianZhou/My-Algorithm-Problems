@@ -3,7 +3,7 @@
 Each problem has the same structure:
 
 ```text
-P# - XXX/
+problems/P# - XXX/
 ├── problem.md    # Statement
 ├── solution.md   # Explanation
 ├── format.cpp    # Your Solution class / submission template

@@ -1,12 +1,12 @@
 #include <bits/stdc++.h>
 using namespace std;
 namespace reference {
-#include "../P5 - Double-Barrel Water Gun 2/oracle.cpp"
+#include "../problems/P5 - Double-Barrel Water Gun 2/oracle.cpp"
 }
 using Solution = reference::Oracle;
 #include "../judge/runner.hpp"
 namespace problem {
-#include "../P5 - Double-Barrel Water Gun 2/test.cpp"
+#include "../problems/P5 - Double-Barrel Water Gun 2/test.cpp"
 }
 
 void require(bool ok, const string& message) {

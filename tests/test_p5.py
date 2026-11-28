@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PROBLEM = ROOT / "P5 - Double-Barrel Water Gun 2"
+PROBLEM = ROOT / "problems" / "P5 - Double-Barrel Water Gun 2"
 
 
 class ProblemFiveTest(unittest.TestCase):

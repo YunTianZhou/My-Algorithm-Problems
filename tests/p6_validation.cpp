@@ -2,12 +2,12 @@
 using namespace std;
 #include P6_EDITORIAL
 namespace reference {
-#include "../P6 - Swipe/oracle.cpp"
+#include "../problems/P6 - Swipe/oracle.cpp"
 }
 using Solution = reference::Oracle;
 #include "../judge/runner.hpp"
 namespace problem {
-#include "../P6 - Swipe/test.cpp"
+#include "../problems/P6 - Swipe/test.cpp"
 }
 
 void require(bool ok, const string& message) {
