@@ -196,11 +196,176 @@ public:
 
 ## Subtask 4
 
+### Reach-based DP (oracle)
+
+Root the tree at city 1 and measure distances in edges. A station of type $i$ has reach $r_i=R_i-1$. If an internal station reaches $v$ with $s$ edges to spare, it can supply $s-1$ edges of coverage at each child. Only one station needs to supply coverage across branches. Choose the one with the greatest reach at $v$.
+
+#### Two states
+
+Let $h_v$ be the height of the subtree rooted at $v$.
+
+- $G_v(t)$ is the minimum cost inside the subtree when the cities at depths $0$ through $t$ receive free outside coverage. $G_v(-1)=F_v$ is the cost of covering the whole subtree internally. $G_v(t)=0$ for $t\ge h_v$.
+- $E_v(s)$ is the least candidate cost for covering the whole subtree using a designated internal station that supplies $s$ edges of reach at $v$. The DP enumerates where that station is installed or which child supplies it. Taking the minimum over $s$ gives $F_v$.
+
+It suffices to keep $0\le s\le h_v$. If a station installed at $v$ has reach **greater** than $h_v$, moving it one edge toward the root still covers the entire subtree and improves its reach outside. Repeat until the reach fits the height or the station is at the root of the problem being solved. At that root, reach beyond its height is redundant. Since prices increase, the first type reaching the entire subtree is the last type to try at $v$.
+
+#### Merge at one city
+
+For each $s\ge0$, let $B_v(s)=\sum_u G_u(s-1)$ over the children $u$ of $v$. This is the cost of completing all child subtrees when a station supplies reach $s$ at $v$.
+
+- **Buy at $v$.** Type $i$ contributes $P_i+B_v(s)$ to $E_v(s)$, where $s=\min(r_i,h_v)$.
+- **Use a child’s station.** If child $u$ supplies reach $s+1$, it pays for its own subtree. Its candidate for $E_v(s)$ is $E_u(s+1)+B_v(s)-G_u(s-1)$.
+
+Every candidate covers all children and $v$. Conversely, consider the strongest station reaching $v$ in an optimal internal cover. If it comes from child $u$, its signal serves all the other children. A weaker station outside $u$ cannot add coverage inside $u$ beyond what the supplying station already provides through $v$. This gives the child transition. A strongest station installed at $v$ gives the purchase transition.
+
+Finally $F_v=\min_s E_v(s)$ and $G_v(t)=\min(F_v,B_v(t))$ for $t\ge0$. To see the latter, consider covering the cities deeper than $t$. If an internal station reaches $v$ with at least $t$ edges to spare, it also covers every exempt city, giving a full cover. Otherwise no internal station can serve a city deeper than $t$ in a different child subtree, so the children can be completed separately. The answer is $F_1$.
+
+#### Reuse the tallest child’s tables
+
+Choose a tallest child as the heavy child. Following heavy edges partitions the tree into paths. On each path, advancing one position shifts the two table indices in opposite directions, so the parent can reuse $G_{\rm heavy}(s-1)$ and $E_{\rm heavy}(s+1)$ in place. In the code, `outside[g[v] + t + 1]` stores $G_v(t)$ and `inside.at(e[v] + s)` stores $E_v(s)$.
+
+Explicitly merge each other child only up to its height. Beyond the tallest such child, all their $G$ contributions are zero and none can supply the requested reach. The inherited $G$ entry already costs at most $F_v$ there. Indeed, a full cover can be projected into the heavy subtree by moving every external station to that child’s root, so even fully covering the heavy subtree alone costs at most $F_v$.
+
+Each non-heavy child starts a disjoint heavy path with exactly $h_u+1$ vertices. Thus all explicit child scans together visit $O(N)$ entries. Trying station types costs at most $NM$ candidate checks. A segment tree supports each changed $E$ entry and each subtree minimum in $O(\log N)$ time.
+
+**Time complexity** $O(NM\log(N+1))$ in the worst case.
+
+**Space complexity** $O(N+M)$. The path blocks use $N$ slots for $G$ and at most $2N$ for $E$.
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+class Solution {
+    using Cost = long long;
+    static constexpr Cost INF = LLONG_MAX / 4;
+
+    struct RangeMin {
+        int size;
+        vector<Cost> tree;
+
+        explicit RangeMin(int n) : size(n), tree(2 * n, INF) {}
+        Cost at(int i) const { return tree[size + i]; }
+
+        void set(int i, Cost cost) {
+            i += size;
+            tree[i] = cost;
+            for (i /= 2; i; i /= 2) {
+                Cost best = min(tree[2 * i], tree[2 * i + 1]);
+                if (tree[i] == best) break;
+                tree[i] = best;
+            }
+        }
+
+        Cost minimum(int first, int end) const {
+            Cost best = INF;
+            for (first += size, end += size; first < end; first /= 2, end /= 2) {
+                if (first & 1) best = min(best, tree[first++]);
+                if (end & 1) best = min(best, tree[--end]);
+            }
+            return best;
+        }
+    };
+
+public:
+    long long solve(int n, int m, vector<int> A, vector<int> B,
+                    vector<int> R, vector<long long> P) {
+        vector<vector<int>> light(n);
+        for (int i = 0; i < n - 1; ++i) {
+            int u = A[i] - 1, v = B[i] - 1;
+            light[u].push_back(v);
+            light[v].push_back(u);
+        }
+
+        // Root the tree, then keep the tallest child separate from its siblings.
+        vector<int> order{0}, parent(n, -1), heavy(n, -1), height(n);
+        for (int i = 0; i < n; ++i) {
+            int v = order[i];
+            auto& children = light[v];
+            if (v != 0) children.erase(find(children.begin(), children.end(), parent[v]));
+            for (int u : children) {
+                parent[u] = v;
+                order.push_back(u);
+            }
+        }
+        for (auto it = order.rbegin(); it != order.rend(); ++it) {
+            int v = *it;
+            auto& children = light[v];
+            if (children.empty()) continue;
+            auto tallest = max_element(children.begin(), children.end(),
+                [&](int a, int b) { return height[a] < height[b]; });
+            heavy[v] = *tallest;
+            height[v] = height[*tallest] + 1;
+            children.erase(tallest);
+        }
+
+        // Shifting up a heavy edge reuses both child tables in place.
+        vector<int> g(n), e(n);
+        int start = 0;
+        for (int head : order) {
+            if (head != 0 && heavy[parent[head]] == head) continue;
+            int length = height[head] + 1;
+            for (int v = head, j = 0; v >= 0; v = heavy[v], ++j) {
+                g[v] = start + j;
+                e[v] = 2 * start + length - 1 - j;
+            }
+            start += length;
+        }
+
+        vector<Cost> outside(n), sideCost, merged;
+        RangeMin inside(2 * n);
+        for (auto it = order.rbegin(); it != order.rend(); ++it) {
+            int v = *it;
+            int count = 0;
+            for (int u : light[v]) count = max(count, height[u] + 1);
+            sideCost.assign(count, 0);
+            merged.resize(count);
+            for (int u : light[v])
+                for (int s = 0; s <= height[u]; ++s)
+                    sideCost[s] += outside[g[u] + s]; // G_u(s-1)
+
+            // First try the heavy child as supplier, then each light child.
+            for (int s = 0; s < count; ++s)
+                merged[s] = inside.at(e[v] + s) + sideCost[s];
+            for (int u : light[v]) {
+                for (int s = 0; s < height[u]; ++s) {
+                    Cost other = outside[g[v] + s + 1] + sideCost[s] - outside[g[u] + s];
+                    merged[s] = min(merged[s], inside.at(e[u] + s + 1) + other);
+                }
+            }
+            for (int s = 0; s < count; ++s) {
+                inside.set(e[v] + s, min(INF, merged[s]));
+                outside[g[v] + s + 1] += sideCost[s];
+            }
+
+            // Alternatively, buy the supplying station at v itself.
+            for (int i = 0; i < m; ++i) {
+                int s = min(R[i] - 1, height[v]);
+                Cost cost = P[i];
+                if (s < height[v]) cost += outside[g[v] + s + 1];
+                if (cost < inside.at(e[v] + s)) inside.set(e[v] + s, cost);
+                if (s == height[v]) break;
+            }
+
+            Cost full = inside.minimum(e[v], e[v] + height[v] + 1);
+            outside[g[v]] = full; // G_v(-1)
+            for (int s = 0; s < count; ++s) {
+                Cost& partial = outside[g[v] + s + 1];
+                partial = min(partial, full);
+            }
+        }
+        return outside[g[0]];
+    }
+};
+```
+
+### Connected-component DP in $O(NM)$ amortized time
+
 Assign each city $v$ to the installed station $s$ maximizing $r_s-\operatorname{dist}(s,v)$, breaking ties by a fixed station order. A covering station has nonnegative score. At each step toward the winner its score increases by one, while every other score increases by at most one. The entire path to the winner therefore has the same assignment. Each nonempty assigned region is connected and has diameter at most $D_s$.
 
 Conversely, a connected component of diameter $d$ has a city at the midpoint of a longest path with eccentricity $\lceil d/2\rceil$. Whenever $d\le D_i$, one station of type $i$ covers it. The original optimum thus equals the cheapest partition into connected components, each paid for by a type that can cover its diameter.
 
-### Open component
+#### Open component
 
 At a vertex $v$, fix a station type and write $D$ for its diameter bound. Keep the component containing $v$ open so it can extend through the parent edge. Let $A(h)$ be the minimum cost of all other components, subject to the open component having diameter at most $D$ and height at most $h$ from $v$. For a singleton, $A(h)=0$. Store heights only up to the smaller of $D$ and the subtree height. Beyond the stored range the value is constant.
 
@@ -212,7 +377,7 @@ $$
 
 When attaching a child $u$, cutting the edge costs $C_u$. Keeping the edge consumes one unit of height. The child's contribution at the parent is $B(0)=C_u$ and $B(h)=\min(C_u,A_u(h-1))$ for $h\ge1$.
 
-### Merging two sides
+#### Merging two sides
 
 Let $H$ be the merged profile and set $H(-1)=\infty$. For $0\le h\le D$, put $t=\min(h,D-h)$. Then
 
@@ -222,7 +387,7 @@ $$
 
 If a merged component has height exactly $h$, one side attains $h$. The other side has height at most $h$ and at most $D-h$, because the path between their deepest vertices passes through $v$. Either side can attain $h$. If both heights are smaller, $H(h-1)$ already covers the choice. Every term combines feasible components, which proves the recurrence. For example, when $D=h=4$, two arms of height two fit together. The first term preserves that option.
 
-### Amortized implementation
+#### Amortized implementation
 
 Process a tallest child first and reuse its profile. Let $s$ be the stored height of a shorter child after shifting it to the parent. Whenever $s\le h\le D-s$, the shorter side may take its full height, even if the taller side uses all $h$ edges. On this interval the exact answer is $A(h)+B(s)$. The remaining heights lie in two end ranges of at most $s$ entries each. Evaluate the recurrence there, including the prefix minimum, and apply the common middle increment through a single offset.
 
