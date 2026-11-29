@@ -1,0 +1,1 @@
+When writing a problem's `solution.md`, follow the neighboring solutions' format. For a problem with subtasks, give each subtask its own section with the algorithm, complexity, and a fenced C++ implementation using the problem's `Solution::solve` signature. Include the full submission code in the section that solves the unrestricted problem.
